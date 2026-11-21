@@ -206,6 +206,13 @@ Como fiz com o .NET, **peço sua permissão antes de baixar**, com nome, origem 
 - [x] Link do Spotify (leitura da página + busca no YouTube Music): testado pelo usuário em 2026-11-20 com links reais, baixou muitas músicas sem problemas.
 - [ ] Cancelar no meio de um download — implementado, falta testar.
 
+**2026-11-21, atualização pelo próprio app (0.5.x) e GitHub:**
+- Repositório público: https://github.com/jlma-aquino/music-player (código do PC e do celular; README com instalação).
+- O app consulta o GitHub Releases ao abrir (no máximo a cada 12 h), mostra "Versão nova" com as novidades, baixa com porcentagem e abre o instalador do Android. Botão "Procurar atualização" no fim da aba Downloads. "Depois" não volta a avisar aquela versão.
+- [x] Testado no Poco: 0.5.0 → 0.5.1. Aviso apareceu ao abrir; download de 54 MB em < 1 min; na 1ª vez o Android pediu "Instalar apps desconhecidos" para o Music Player; depois o instalador; app voltou na 0.5.1 com biblioteca, fila e playlists intactas.
+- Chave de assinatura em `android\signing` (fora do Git). **Guardar backup**: sem ela, uma versão nova só entra apagando o app.
+- Publicar uma versão: `android\release.ps1 -Version 0.6.0 -Notes "..."` (muda o número, compila, commita, envia e cria a release).
+
 Para compilar sozinho: `android\build.ps1` (APK de teste), `-Release` (otimizado), `-Install` (instala no celular conectado).
 
 ## Fases
