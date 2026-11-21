@@ -29,7 +29,7 @@ android {
         // Só 64 bits ARM (o Poco M7 e quase todo celular atual): o app fica bem menor.
         ndk { abiFilters += "arm64-v8a" }
         // Onde o app procura versões novas (GitHub Releases).
-        buildConfigField("String", "UPDATE_REPO", "\"jlma013-aquino/music-player\"")
+        buildConfigField("String", "UPDATE_REPO", "\"jlma-aquino/music-player\"")
     }
 
     // O youtubedl-android executa Python, ffmpeg e QuickJS empacotados como bibliotecas nativas:
