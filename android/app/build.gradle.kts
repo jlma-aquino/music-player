@@ -24,8 +24,8 @@ android {
         applicationId = "com.musicplayer.app"
         minSdk = 26          // Android 8.0
         targetSdk = 36       // Android 16
-        versionCode = 50
-        versionName = "0.5.0"
+        versionCode = 51
+        versionName = "0.5.1"
         // Só 64 bits ARM (o Poco M7 e quase todo celular atual): o app fica bem menor.
         ndk { abiFilters += "arm64-v8a" }
         // Onde o app procura versões novas (GitHub Releases).
