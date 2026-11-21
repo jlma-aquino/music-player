@@ -1,0 +1,512 @@
+<Window x:Class="MusicPlayer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MusicPlayer.ViewModels"
+        xmlns:views="clr-namespace:MusicPlayer.Views"
+        Title="{Binding WindowTitle}"
+        Width="1280" Height="780" MinWidth="900" MinHeight="540"
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Loaded="Window_Loaded" Closing="Window_Closing">
+
+    <Window.Resources>
+        <!-- Cada tipo de página tem sua tela. -->
+        <DataTemplate DataType="{x:Type vm:NowPlayingPageViewModel}">
+            <views:NowPlayingView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:LibraryPageViewModel}">
+            <views:LibraryView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PlaylistPageViewModel}">
+            <views:PlaylistView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FoldersPageViewModel}">
+            <views:FoldersView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DownloadsPageViewModel}">
+            <views:DownloadsView />
+        </DataTemplate>
+
+        <!-- Ícones de shuffle/repetir: ficam na cor de destaque quando ligados.
+             (O template Fluent do botão ignora Foreground, por isso a cor vai no TextBlock.) -->
+        <Style x:Key="ShuffleGlyph" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsShuffle}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="RepeatGlyph" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRepeatActive}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- ===== Tela cheia (estilo YouTube Music): botões redondos sobre fundo escuro ===== -->
+        <Style x:Key="FpButton" TargetType="ButtonBase">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Width" Value="52" />
+            <Setter Property="Height" Value="52" />
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ButtonBase">
+                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="999">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#24FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#38FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="ToggleButton.IsChecked" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#24FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="FpPlayButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#121212" />
+            <Setter Property="Width" Value="76" />
+            <Setter Property="Height" Value="76" />
+            <Setter Property="Margin" Value="18,0" />
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <ScaleTransform />
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Ellipse x:Name="Circle" Fill="White" />
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Circle" Property="Fill" Value="#EDEDED" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="RenderTransform">
+                                    <Setter.Value>
+                                        <ScaleTransform ScaleX="0.94" ScaleY="0.94" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- Shuffle/repetir: apagados quando desligados, brancos com um ponto embaixo quando ligados (como no YouTube Music). -->
+        <Style x:Key="FpShuffleGlyph" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.55" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsShuffle}" Value="True">
+                    <Setter Property="Opacity" Value="1" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FpRepeatGlyph" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.55" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRepeatActive}" Value="True">
+                    <Setter Property="Opacity" Value="1" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="FpSecondary" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#B3FFFFFF" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <Style x:Key="EqGlyph" TargetType="TextBlock">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Equalizer.IsActive}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="232" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== Menu lateral ===== -->
+            <DockPanel Grid.Column="0" Margin="8,12,4,8">
+                <ListBox x:Name="NavList" DockPanel.Dock="Top"
+                         ItemsSource="{Binding NavItems}" SelectedItem="{Binding SelectedNav}"
+                         Background="Transparent" BorderThickness="0"
+                         AllowDrop="True" DragOver="Nav_DragOver" Drop="Nav_Drop">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="{Binding Glyph}" Style="{StaticResource Glyph}" FontSize="16" Margin="0,0,14,0" />
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <DockPanel DockPanel.Dock="Top" Margin="12,20,4,4">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE710;" FontSize="14"
+                            Width="32" Height="32" Command="{Binding NewPlaylistCommand}"
+                            ToolTip="Nova playlist" AutomationProperties.Name="Nova playlist" />
+                    <TextBlock Text="Playlists" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Style="{StaticResource SecondaryText}" />
+                </DockPanel>
+
+                <ListBox x:Name="PlaylistNav"
+                         ItemsSource="{Binding Playlists.Playlists}" SelectedItem="{Binding SelectedPlaylist}"
+                         Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AllowDrop="True" DragOver="Nav_DragOver" Drop="Nav_Drop">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,2">
+                                <TextBlock Text="&#xE8FD;" Style="{StaticResource Glyph}" FontSize="16" Margin="0,0,14,0" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                    <ListBox.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Header="Tocar" FontWeight="SemiBold"
+                                      Command="{Binding PlayPlaylistCommand}" CommandParameter="{Binding SelectedPlaylist}" />
+                            <MenuItem Header="Renomear…"
+                                      Command="{Binding RenamePlaylistCommand}" CommandParameter="{Binding SelectedPlaylist}" />
+                            <MenuItem Header="Excluir…"
+                                      Command="{Binding DeletePlaylistCommand}" CommandParameter="{Binding SelectedPlaylist}" />
+                        </ContextMenu>
+                    </ListBox.ContextMenu>
+                </ListBox>
+            </DockPanel>
+
+            <!-- ===== Página atual ===== -->
+            <Grid Grid.Column="1" Margin="20,20,24,8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <ContentControl x:Name="PageHost" Content="{Binding CurrentPage}" Focusable="False" />
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+                    <TextBlock Text="{Binding Library.Status}" Style="{StaticResource SecondaryText}" Margin="0,0,16,0" />
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource SecondaryText}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ===== Barra de controles inferior ===== -->
+        <Border Grid.Row="1" Padding="20,8,20,12"
+                Background="{DynamicResource LayerFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+            <StackPanel>
+                <!-- Barra de tempo -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="52" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="52" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="{Binding PositionText}" VerticalAlignment="Center"
+                               AutomationProperties.AutomationId="PositionText"
+                               HorizontalAlignment="Left" FontSize="12" Style="{StaticResource SecondaryText}" />
+                    <Slider x:Name="SeekSlider" Grid.Column="1" VerticalAlignment="Center" Margin="8,0"
+                            Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position, Mode=TwoWay}"
+                            IsEnabled="{Binding HasTrack}" IsMoveToPointEnabled="True" Focusable="False"
+                            AutomationProperties.Name="Posição da música"
+                            Thumb.DragStarted="SeekSlider_DragStarted"
+                            Thumb.DragCompleted="SeekSlider_DragCompleted" />
+                    <TextBlock Grid.Column="2" Text="{Binding DurationText}" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" FontSize="12" Style="{StaticResource SecondaryText}" />
+                </Grid>
+
+                <Grid Margin="0,6,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Música atual (clique abre "Tocando agora") -->
+                    <Button Grid.Column="0" Style="{StaticResource IconButton}" Width="Auto" Height="Auto"
+                            HorizontalAlignment="Left" HorizontalContentAlignment="Left" FontFamily="{x:Static SystemFonts.MessageFontFamily}"
+                            Click="NowPlayingTile_Click" ToolTip="Abrir Tocando agora" AutomationProperties.Name="Abrir Tocando agora">
+                        <DockPanel>
+                            <Grid Width="48" Height="48" DockPanel.Dock="Left">
+                                <Border CornerRadius="4" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                                    <TextBlock Text="&#xE8D6;" Style="{StaticResource Glyph}" FontSize="18"
+                                               Opacity="0.4" HorizontalAlignment="Center" />
+                                </Border>
+                                <Border CornerRadius="4"
+                                        Visibility="{Binding HasCover, Converter={StaticResource BoolToVisibility}}">
+                                    <Border.Background>
+                                        <ImageBrush ImageSource="{Binding CoverImage}" Stretch="UniformToFill" />
+                                    </Border.Background>
+                                </Border>
+                            </Grid>
+                            <StackPanel Margin="12,0,8,0" VerticalAlignment="Center" MaxWidth="320">
+                                <TextBlock Text="{Binding NowTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" FontSize="14" />
+                                <TextBlock Text="{Binding NowArtist}" FontSize="12" Style="{StaticResource SecondaryText}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Button>
+
+                    <!-- Controles -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Style="{StaticResource IconButton}"
+                                Command="{Binding ToggleShuffleCommand}" ToolTip="{Binding ShuffleTip}"
+                                AutomationProperties.Name="Ordem aleatória">
+                            <TextBlock Text="&#xE8B1;" Style="{StaticResource ShuffleGlyph}" />
+                        </Button>
+                        <Button Style="{StaticResource IconButton}" Content="&#xE892;"
+                                Command="{Binding PreviousCommand}" ToolTip="Anterior"
+                                AutomationProperties.Name="Anterior" />
+                        <Button Content="{Binding PlayPauseGlyph}" Command="{Binding PlayPauseCommand}"
+                                ToolTip="{Binding PlayPauseTip}" AutomationProperties.Name="Tocar ou pausar"
+                                Style="{DynamicResource AccentButtonStyle}"
+                                FontFamily="{StaticResource IconFont}" FontSize="18"
+                                Width="52" Height="52" Margin="8,0" Padding="0"
+                                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" />
+                        <Button Style="{StaticResource IconButton}" Content="&#xE893;"
+                                Command="{Binding NextCommand}" ToolTip="Próxima"
+                                AutomationProperties.Name="Próxima" />
+                        <Button Style="{StaticResource IconButton}"
+                                Command="{Binding CycleRepeatCommand}" ToolTip="{Binding RepeatTip}"
+                                AutomationProperties.Name="Repetir">
+                            <TextBlock Text="{Binding RepeatGlyph}" Style="{StaticResource RepeatGlyph}" />
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Equalizador + volume -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <ToggleButton x:Name="EqButton" Style="{StaticResource IconToggleButton}" Margin="2,0,12,0"
+                                      ToolTip="Equalizador" AutomationProperties.Name="Equalizador"
+                                      IsChecked="{Binding IsOpen, ElementName=EqPopup, Mode=TwoWay}"
+                                      IsHitTestVisible="{Binding IsOpen, ElementName=EqPopup, Converter={StaticResource InverseBool}}">
+                            <TextBlock Text="&#xE9E9;" Style="{StaticResource EqGlyph}" />
+                        </ToggleButton>
+                        <Popup x:Name="EqPopup" PlacementTarget="{Binding ElementName=EqButton}" Placement="Top"
+                               HorizontalOffset="-260" VerticalOffset="-8" StaysOpen="False"
+                               AllowsTransparency="True" PopupAnimation="Fade">
+                            <Border Padding="20,16,20,16" CornerRadius="8" Margin="8"
+                                    Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                                    BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}" BorderThickness="1"
+                                    DataContext="{Binding Equalizer}">
+                                <Border.Effect>
+                                    <DropShadowEffect BlurRadius="24" ShadowDepth="4" Opacity="0.35" />
+                                </Border.Effect>
+                                <StackPanel Width="520">
+                                    <DockPanel Margin="0,0,0,12">
+                                        <CheckBox DockPanel.Dock="Right" Content="Ligado" IsChecked="{Binding IsEnabled}"
+                                                  VerticalAlignment="Center" AutomationProperties.Name="Equalizador ligado" />
+                                        <TextBlock Text="Equalizador" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </DockPanel>
+
+                                    <DockPanel Margin="0,0,0,16">
+                                        <Button DockPanel.Dock="Right" Content="Zerar" Command="{Binding ResetCommand}" Margin="8,0,0,0"
+                                                ToolTip="Voltar todas as barras para 0 (Plano)" />
+                                        <ComboBox ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}"
+                                                  AutomationProperties.Name="Predefinição do equalizador" />
+                                    </DockPanel>
+
+                                    <ItemsControl ItemsSource="{Binding Bands}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <UniformGrid Rows="1" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel HorizontalAlignment="Center">
+                                                    <TextBlock Text="{Binding GainText}" FontSize="12" HorizontalAlignment="Center"
+                                                               Style="{StaticResource SecondaryText}" />
+                                                    <Slider Orientation="Vertical" Height="170" Margin="0,6" HorizontalAlignment="Center"
+                                                            Minimum="-12" Maximum="12" SmallChange="0.5" LargeChange="3"
+                                                            TickFrequency="0.5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+                                                            Value="{Binding Gain, Mode=TwoWay}"
+                                                            AutomationProperties.Name="{Binding Label, StringFormat='Banda {0} Hz'}"
+                                                            ToolTip="Duplo clique volta para 0"
+                                                            MouseDoubleClick="EqSlider_MouseDoubleClick" />
+                                                    <TextBlock Text="{Binding Label}" FontSize="12" HorizontalAlignment="Center" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock Margin="0,12,0,0" FontSize="12" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"
+                                               Text="Frequências em Hz (graves à esquerda, agudos à direita), de −12 a +12 dB. Duplo clique numa barra volta ela para 0." />
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                        <Button Style="{StaticResource IconButton}" Content="{Binding VolumeGlyph}"
+                                Command="{Binding ToggleMuteCommand}" ToolTip="Mudo"
+                                AutomationProperties.Name="Mudo" />
+                        <Slider Width="120" VerticalAlignment="Center" Minimum="0" Maximum="100"
+                                Value="{Binding Volume, Mode=TwoWay}" IsMoveToPointEnabled="True"
+                                SmallChange="2" LargeChange="10" Focusable="False"
+                                MouseWheel="VolumeSlider_MouseWheel" ToolTip="Volume" />
+                        <TextBlock Text="{Binding VolumeText}" Width="28" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   TextAlignment="Right" FontSize="12" Style="{StaticResource SecondaryText}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ===== Tela cheia "Tocando agora" (estilo YouTube Music) =====
+             Abre ao clicar na capa da barra inferior; fecha com a seta ou Esc.
+             O fundo (degradê na cor da capa) é montado e animado no code-behind. -->
+        <Grid x:Name="FullPlayer" Grid.Row="0" Grid.RowSpan="2" Visibility="Collapsed" Panel.ZIndex="10"
+              Focusable="True" FocusVisualStyle="{x:Null}"
+              SizeChanged="FullPlayer_SizeChanged" TextElement.Foreground="White">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="FullPlayerShift" />
+            </Grid.RenderTransform>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Barra de cima -->
+            <DockPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="16,12,16,0" LastChildFill="False">
+                <Button DockPanel.Dock="Left" Style="{StaticResource FpButton}" Content="&#xE70D;"
+                        Click="FullPlayerClose_Click" ToolTip="Fechar (Esc)" AutomationProperties.Name="Fechar tela cheia" />
+                <ToggleButton x:Name="QueueToggle" DockPanel.Dock="Right" Style="{StaticResource FpButton}" Content="&#xE8FD;"
+                              IsChecked="True" Checked="QueueToggle_Changed" Unchecked="QueueToggle_Changed"
+                              ToolTip="Mostrar/esconder a fila" AutomationProperties.Name="Mostrar fila" />
+            </DockPanel>
+
+            <!-- Player -->
+            <Grid Grid.Row="1" Grid.Column="0" MaxWidth="620" Margin="40,0,40,28">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Capa grande: o Viewbox mantém quadrada e do maior tamanho que couber -->
+                <Viewbox Grid.Row="0" Stretch="Uniform" StretchDirection="DownOnly" Margin="0,8,0,24" MaxHeight="560">
+                    <Grid Width="560" Height="560">
+                        <Grid.Effect>
+                            <DropShadowEffect BlurRadius="40" ShadowDepth="8" Opacity="0.45" />
+                        </Grid.Effect>
+                        <Border CornerRadius="14" Background="#33FFFFFF">
+                            <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource IconFont}" FontSize="140" Opacity="0.5"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Border CornerRadius="14"
+                                Visibility="{Binding HasCover, Converter={StaticResource BoolToVisibility}}">
+                            <Border.Background>
+                                <ImageBrush ImageSource="{Binding CoverImage}" Stretch="UniformToFill" />
+                            </Border.Background>
+                        </Border>
+                    </Grid>
+                </Viewbox>
+
+                <StackPanel Grid.Row="1">
+                    <TextBlock Text="{Binding NowTitle}" FontSize="28" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                               AutomationProperties.AutomationId="FullTitle" />
+                    <TextBlock Text="{Binding NowArtist}" FontSize="18" Margin="0,4,0,0" Style="{StaticResource FpSecondary}" />
+                </StackPanel>
+
+                <!-- Tempo -->
+                <Grid Grid.Row="2" Margin="0,22,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Slider Grid.Row="0" Minimum="0" Maximum="{Binding Duration}" Value="{Binding Position, Mode=TwoWay}"
+                            IsEnabled="{Binding HasTrack}" IsMoveToPointEnabled="True" Focusable="False"
+                            AutomationProperties.Name="Posição da música (tela cheia)"
+                            Thumb.DragStarted="SeekSlider_DragStarted" Thumb.DragCompleted="SeekSlider_DragCompleted" />
+                    <TextBlock Grid.Row="1" Text="{Binding PositionText}" FontSize="13" HorizontalAlignment="Left"
+                               Style="{StaticResource FpSecondary}" />
+                    <TextBlock Grid.Row="1" Text="{Binding DurationText}" FontSize="13" HorizontalAlignment="Right"
+                               Style="{StaticResource FpSecondary}" />
+                </Grid>
+
+                <!-- Botões -->
+                <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+                    <Button Style="{StaticResource FpButton}" Command="{Binding ToggleShuffleCommand}"
+                            ToolTip="{Binding ShuffleTip}" AutomationProperties.Name="Ordem aleatória (tela cheia)">
+                        <StackPanel>
+                            <TextBlock Text="&#xE8B1;" Style="{StaticResource FpShuffleGlyph}" HorizontalAlignment="Center" />
+                            <Ellipse Width="4" Height="4" Fill="White" Margin="0,3,0,0"
+                                     Visibility="{Binding IsShuffle, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource FpButton}" Content="&#xE892;" FontSize="26" Width="60" Height="60" Margin="18,0,0,0"
+                            Command="{Binding PreviousCommand}" ToolTip="Anterior" AutomationProperties.Name="Anterior (tela cheia)" />
+                    <Button Style="{StaticResource FpPlayButton}" Content="{Binding PlayPauseGlyph}"
+                            Command="{Binding PlayPauseCommand}" ToolTip="{Binding PlayPauseTip}"
+                            AutomationProperties.Name="Tocar ou pausar (tela cheia)" />
+                    <Button Style="{StaticResource FpButton}" Content="&#xE893;" FontSize="26" Width="60" Height="60" Margin="0,0,18,0"
+                            Command="{Binding NextCommand}" ToolTip="Próxima" AutomationProperties.Name="Próxima (tela cheia)" />
+                    <Button Style="{StaticResource FpButton}" Command="{Binding CycleRepeatCommand}"
+                            ToolTip="{Binding RepeatTip}" AutomationProperties.Name="Repetir (tela cheia)">
+                        <StackPanel>
+                            <TextBlock Text="{Binding RepeatGlyph}" Style="{StaticResource FpRepeatGlyph}" HorizontalAlignment="Center" />
+                            <Ellipse Width="4" Height="4" Fill="White" Margin="0,3,0,0"
+                                     Visibility="{Binding IsRepeatActive, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- Volume -->
+                <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+                    <Button Style="{StaticResource FpButton}" Content="{Binding VolumeGlyph}" FontSize="16" Width="36" Height="36"
+                            Command="{Binding ToggleMuteCommand}" ToolTip="Mudo" AutomationProperties.Name="Mudo (tela cheia)" />
+                    <Slider Width="180" VerticalAlignment="Center" Margin="6,0,0,0" Minimum="0" Maximum="100"
+                            Value="{Binding Volume, Mode=TwoWay}" IsMoveToPointEnabled="True" Focusable="False"
+                            MouseWheel="VolumeSlider_MouseWheel" ToolTip="Volume" />
+                </StackPanel>
+            </Grid>
+
+            <!-- A seguir (fila). Fundo do tema para a lista ficar legível no claro e no escuro. -->
+            <Border x:Name="QueuePanel" Grid.Row="1" Grid.Column="1" Width="400" Margin="0,0,24,28" Padding="12,14,8,8"
+                    CornerRadius="12" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" Opacity="0.94"
+                    TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="8,0,0,10">
+                        <TextBlock Text="A seguir" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding QueueSummary}" FontSize="12" Style="{StaticResource SecondaryText}" />
+                    </StackPanel>
+                    <views:TrackList DataContext="{Binding NowPlayingPage}" Compact="True" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

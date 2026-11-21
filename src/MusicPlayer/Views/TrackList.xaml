@@ -1,0 +1,71 @@
+<UserControl x:Class="MusicPlayer.Views.TrackList"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- DataContext: um TrackPageViewModel (fila, biblioteca ou playlist). -->
+    <UserControl.Resources>
+        <!-- Modo compacto (painel estreito): título com o artista embaixo, sem colunas Artista/Álbum. -->
+        <DataTemplate x:Key="CompactTitle">
+            <StackPanel Margin="0,2">
+                <TextBlock Text="{Binding Title}" Style="{StaticResource CellText}" />
+                <TextBlock Text="{Binding ArtistDisplay}" FontSize="12" Margin="0,1,0,0" Style="{StaticResource SecondaryText}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ListView x:Name="List"
+              ItemsSource="{Binding ItemsSource}"
+              SelectionMode="Extended" AllowDrop="True"
+              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+              MouseDoubleClick="List_MouseDoubleClick" KeyDown="List_KeyDown"
+              PreviewMouseLeftButtonDown="List_PreviewMouseLeftButtonDown"
+              PreviewMouseLeftButtonUp="List_PreviewMouseLeftButtonUp"
+              PreviewMouseMove="List_PreviewMouseMove"
+              DragOver="List_DragOver" DragLeave="List_DragLeave" Drop="List_Drop"
+              ContextMenuOpening="List_ContextMenuOpening"
+              SizeChanged="List_SizeChanged"
+              GridViewColumnHeader.Click="Header_Click">
+        <ListView.ContextMenu>
+            <ContextMenu />
+        </ListView.ContextMenu>
+        <ListView.View>
+            <GridView x:Name="TrackGrid">
+                <GridViewColumn x:Name="IconColumn" Width="36">
+                    <GridViewColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="&#xE995;" Style="{StaticResource Glyph}" FontSize="14"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                       Visibility="{Binding IsCurrent, Converter={StaticResource BoolToVisibility}}" />
+                        </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                </GridViewColumn>
+                <GridViewColumn x:Name="TitleColumn" Header="Título" Width="260">
+                    <GridViewColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource CellText}" />
+                        </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                </GridViewColumn>
+                <GridViewColumn x:Name="ArtistColumn" Header="Artista" Width="170">
+                    <GridViewColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Artist}" Style="{StaticResource CellText}" />
+                        </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                </GridViewColumn>
+                <GridViewColumn x:Name="AlbumColumn" Header="Álbum" Width="170">
+                    <GridViewColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Album}" Style="{StaticResource CellText}" />
+                        </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                </GridViewColumn>
+                <GridViewColumn x:Name="DurationColumn" Header="Duração" Width="76">
+                    <GridViewColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding DurationText}" Style="{StaticResource CellText}" />
+                        </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                </GridViewColumn>
+            </GridView>
+        </ListView.View>
+    </ListView>
+</UserControl>
