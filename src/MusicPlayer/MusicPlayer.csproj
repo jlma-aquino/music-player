@@ -14,7 +14,14 @@
     <Version>0.1.0</Version>
     <!-- ThemeMode (tema Fluent) ainda é marcado como experimental no WPF. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <!-- Ícone do .exe (Explorer, barra de tarefas); o mesmo desenho do app do celular. -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Ícone da janela (barra de título e Alt+Tab). -->
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="NAudio" Version="2.2.1" />

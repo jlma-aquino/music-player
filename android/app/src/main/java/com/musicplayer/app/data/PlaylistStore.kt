@@ -96,8 +96,14 @@ class PlaylistStore private constructor(context: Context) {
         }
     }
 
-    fun remove(id: String, songId: Long) =
-        change { list -> list.map { if (it.id == id) it.copy(songIds = it.songIds - songId) else it } }
+    fun remove(id: String, songId: Long) = removeAll(id, setOf(songId))
+
+    fun removeAll(id: String, songIds: Set<Long>) =
+        change { list -> list.map { if (it.id == id) it.copy(songIds = it.songIds.filterNot { s -> s in songIds }) else it } }
+
+    /** Músicas apagadas do celular saem de todas as playlists. */
+    fun removeEverywhere(songIds: Set<Long>) =
+        change { list -> list.map { p -> if (p.songIds.any { it in songIds }) p.copy(songIds = p.songIds.filterNot { it in songIds }) else p } }
 
     fun move(id: String, from: Int, to: Int) = change { list ->
         list.map { p ->

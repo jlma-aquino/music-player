@@ -29,6 +29,8 @@
 
     <application
         android:label="Music Player"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:extractNativeLibs="true"
         android:theme="@android:style/Theme.Material.NoActionBar">

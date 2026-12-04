@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Todas as partes no mesmo sentido (horário) para se unirem sem "buracos" onde se cruzam.
+     Duas notas musicais ligadas (colcheias), brancas, dentro da área segura do ícone adaptável (21–87). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="nonZero"
+        android:pathData="M32,72a9,9 0 1,1 18,0a9,9 0 1,1 -18,0z
+            M45,41h5v31h-5z
+            M60,66a9,9 0 1,1 18,0a9,9 0 1,1 -18,0z
+            M73,33h5v33h-5z
+            M45,38L78,30v9L45,47z" />
+</vector>

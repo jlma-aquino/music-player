@@ -145,7 +145,7 @@ fun DownloadsScreen(
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp), color = Color.White, trackColor = Color(0x33FFFFFF))
                 }
                 Text(
-                    "Salvas em Música/${MediaPublisher.FOLDER}. Baixe só o que você tem direito de baixar: os termos do YouTube não permitem baixar conteúdo protegido sem autorização.",
+                    "Salvas em Música/${MediaPublisher.FOLDER}, cada playlist na sua pasta. Baixe só o que você tem direito de baixar: os termos do YouTube não permitem baixar conteúdo protegido sem autorização.",
                     color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp),
                 )
 

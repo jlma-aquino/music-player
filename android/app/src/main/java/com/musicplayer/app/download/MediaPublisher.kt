@@ -7,27 +7,28 @@ import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import com.musicplayer.app.data.MusicFolders
 import java.io.File
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * Coloca o MP3 baixado na pasta pública Música/Music Player, onde qualquer app de música enxerga
- * (e o próprio app pega pela biblioteca). Devolve o ID da música no Android.
+ * Coloca o MP3 baixado na pasta pública Música/Music Player (ou na subpasta da playlist), onde qualquer
+ * app de música enxerga (e o próprio app pega pela biblioteca). Devolve o ID da música no Android.
  */
 object MediaPublisher {
 
-    const val FOLDER = "Music Player"
+    const val FOLDER = MusicFolders.ROOT
 
-    suspend fun publish(context: Context, file: File): Long =
-        if (Build.VERSION.SDK_INT >= 29) publishModern(context, file) else publishLegacy(context, file)
+    suspend fun publish(context: Context, file: File, playlistName: String? = null): Long =
+        if (Build.VERSION.SDK_INT >= 29) publishModern(context, file, playlistName) else publishLegacy(context, file, playlistName)
 
-    private fun publishModern(context: Context, file: File): Long {
+    private fun publishModern(context: Context, file: File, playlistName: String?): Long {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, file.name)
             put(MediaStore.Audio.Media.MIME_TYPE, "audio/mpeg")
-            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/$FOLDER")
+            put(MediaStore.Audio.Media.RELATIVE_PATH, MusicFolders.relativePath(playlistName))
             put(MediaStore.Audio.Media.IS_PENDING, 1) // invisível até terminar de copiar
         }
         val uri = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
@@ -43,8 +44,8 @@ object MediaPublisher {
     }
 
     @Suppress("DEPRECATION")
-    private suspend fun publishLegacy(context: Context, file: File): Long {
-        val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), FOLDER).apply { mkdirs() }
+    private suspend fun publishLegacy(context: Context, file: File, playlistName: String?): Long {
+        val dir = File(Environment.getExternalStorageDirectory(), MusicFolders.relativePath(playlistName)).apply { mkdirs() }
         var target = File(dir, file.name)
         var n = 1
         while (target.exists()) target = File(dir, "${file.nameWithoutExtension} ($n).${file.extension}").also { n++ }

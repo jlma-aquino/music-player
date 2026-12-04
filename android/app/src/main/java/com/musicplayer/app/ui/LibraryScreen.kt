@@ -1,6 +1,7 @@
 package com.musicplayer.app.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,8 @@ fun LibraryScreen(
     onRequestPermission: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
     onMore: (Song) -> Unit,
+    selection: Set<Long>?,
+    onSelect: (Song) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
@@ -101,8 +104,10 @@ fun LibraryScreen(
                     SongRow(
                         song,
                         isCurrent = song.id == currentId,
-                        onClick = { onPlay(songs, index) },
+                        onClick = { if (selection != null) onSelect(song) else onPlay(songs, index) },
                         onMore = { onMore(song) },
+                        onLongClick = { onSelect(song) },
+                        selected = selection?.let { song.id in it },
                     )
                 }
             }
@@ -111,8 +116,10 @@ fun LibraryScreen(
 }
 
 /**
- * Linha de música usada em todas as listas: tocar toca, segurar abre o menu,
- * e o "⋮" no fim também abre o menu (como no YouTube Music). [trailing] entra antes do "⋮".
+ * Linha de música usada em todas as listas: tocar toca, segurar começa a seleção (ou abre o menu,
+ * se a lista não tem seleção), e o "⋮" no fim abre o menu (como no YouTube Music).
+ * [trailing] entra antes do "⋮". Com [selected] diferente de null a lista está no modo seleção:
+ * aparece a marcação no lugar do "⋮".
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -123,12 +130,15 @@ fun SongRow(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
     showDuration: Boolean = true,
+    onLongClick: () -> Unit = onMore,
+    selected: Boolean? = null,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onMore)
+            .background(if (selected == true) SelectedRow else Color.Transparent)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -150,12 +160,24 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        trailing()
-        IconButton(onClick = onMore) {
-            Icon(AppIcons.MoreVert, contentDescription = "Mais opções", tint = SecondaryText)
+        if (selected != null) {
+            IconButton(onClick = onClick) {
+                Icon(
+                    if (selected) AppIcons.CheckCircle else AppIcons.Circle,
+                    contentDescription = if (selected) "Marcada" else "Não marcada",
+                    tint = if (selected) Color.White else SecondaryText,
+                )
+            }
+        } else {
+            trailing()
+            IconButton(onClick = onMore) {
+                Icon(AppIcons.MoreVert, contentDescription = "Mais opções", tint = SecondaryText)
+            }
         }
     }
 }
+
+private val SelectedRow = Color(0x22FFFFFF)
 
 @Composable
 private fun Message(title: String, text: String, action: String? = null, onAction: () -> Unit = {}) {

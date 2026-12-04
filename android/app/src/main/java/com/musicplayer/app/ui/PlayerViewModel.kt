@@ -17,6 +17,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.musicplayer.app.data.Artwork
+import com.musicplayer.app.data.MusicFolders
 import com.musicplayer.app.data.MusicRepository
 import com.musicplayer.app.data.PlaybackStateStore
 import com.musicplayer.app.data.Playlist
@@ -219,7 +220,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         Downloader.init(app)
         Updater.cleanup(app)
         autoCheckUpdate()
-        viewModelScope.launch { playlistStore.load() }
+        viewModelScope.launch {
+            playlistStore.load()
+            // Uma vez: as músicas que o app já tinha baixado vão para as pastas das playlists.
+            withContext(Dispatchers.IO) { runCatching { MusicFolders.migrateOnce(getApplication(), playlistStore.playlists.value) } }
+        }
         val app = getApplication<Application>()
         val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
         controllerFuture = MediaController.Builder(app, token).buildAsync().also { future ->
@@ -381,29 +386,91 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun createPlaylist(name: String, songs: List<Song> = emptyList()): Playlist {
         val p = playlistStore.create(name.trim().ifEmpty { playlistStore.uniqueName("Nova playlist") }, songs.map { it.id })
-        message(if (songs.isEmpty()) "Playlist \"${p.name}\" criada" else "Adicionada à nova playlist \"${p.name}\"")
+        message(
+            when (songs.size) {
+                0 -> "Playlist \"${p.name}\" criada"
+                1 -> "Adicionada à nova playlist \"${p.name}\""
+                else -> "${songs.size} músicas na nova playlist \"${p.name}\""
+            },
+        )
+        organize(songs.map { it.id }, p.name)
         return p
     }
 
     fun suggestPlaylistName() = playlistStore.uniqueName("Nova playlist")
 
     fun renamePlaylist(id: String, name: String) {
-        if (name.isNotBlank()) playlistStore.rename(id, name.trim())
+        val old = playlistStore.get(id)?.name ?: return
+        val new = name.trim()
+        if (new.isEmpty() || new == old) return
+        playlistStore.rename(id, new)
+        // A pasta da playlist (Música/Music Player/<nome>) acompanha o nome novo.
+        viewModelScope.launch(Dispatchers.IO) { MusicFolders.renameFolder(getApplication(), old, new) }
     }
 
+    /** Excluir a playlist não apaga as músicas: a pasta dela continua no celular. */
     fun deletePlaylist(id: String) {
         val name = playlistStore.get(id)?.name ?: return
         playlistStore.delete(id)
-        message("Playlist \"$name\" excluída")
+        message("Playlist \"$name\" excluída (as músicas continuam no celular)")
     }
 
-    fun addToPlaylist(playlistId: String, song: Song) {
+    fun addToPlaylist(playlistId: String, songs: List<Song>) {
         val p = playlistStore.get(playlistId) ?: return
-        val added = playlistStore.add(playlistId, listOf(song.id))
-        message(if (added == 0) "Já está em \"${p.name}\"" else "Adicionada a \"${p.name}\"")
+        val added = playlistStore.add(playlistId, songs.map { it.id })
+        message(
+            when {
+                added == 0 -> if (songs.size == 1) "Já está em \"${p.name}\"" else "Já estão em \"${p.name}\""
+                added == 1 -> "Adicionada a \"${p.name}\""
+                else -> "$added músicas adicionadas a \"${p.name}\""
+            },
+        )
+        organize(songs.map { it.id }, p.name)
     }
 
-    fun removeFromPlaylist(playlistId: String, song: Song) = playlistStore.remove(playlistId, song.id)
+    fun removeFromPlaylist(playlistId: String, songs: List<Song>) {
+        val ids = songs.map { it.id }.toSet()
+        playlistStore.removeAll(playlistId, ids)
+        if (ids.size > 1) message("${ids.size} músicas tiradas da playlist")
+    }
+
+    /** Músicas baixadas pelo app que estão soltas vão para a pasta da playlist (as outras ficam onde estão). */
+    private fun organize(songIds: List<Long>, playlistName: String) {
+        if (songIds.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) { MusicFolders.moveLooseInto(getApplication(), songIds, playlistName) }
+    }
+
+    /**
+     * Pede ao Android para apagar os arquivos (ele mostra a confirmação). Devolve o pedido para a tela abrir,
+     * ou null se não há o que apagar. No Android 10 ou mais antigo apaga direto só o que o app criou.
+     */
+    fun deleteRequest(songs: List<Song>): android.app.PendingIntent? {
+        if (songs.isEmpty()) return null
+        val app = getApplication<Application>()
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            return MediaStore.createDeleteRequest(app.contentResolver, songs.map { it.uri })
+        }
+        viewModelScope.launch {
+            val deleted = withContext(Dispatchers.IO) {
+                songs.filter { s -> runCatching { app.contentResolver.delete(s.uri, null, null) > 0 }.getOrDefault(false) }
+            }
+            onSongsDeleted(deleted.map { it.id })
+        }
+        return null
+    }
+
+    /** Depois de apagar: tira das playlists e da fila (a biblioteca se atualiza sozinha). */
+    fun onSongsDeleted(ids: List<Long>) {
+        if (ids.isEmpty()) return
+        val set = ids.toSet()
+        playlistStore.removeEverywhere(set)
+        controller?.let { c ->
+            for (i in c.mediaItemCount - 1 downTo 0) {
+                if (c.getMediaItemAt(i).mediaId.toLongOrNull() in set) c.removeMediaItem(i)
+            }
+        }
+        message(if (ids.size == 1) "Música apagada do celular" else "${ids.size} músicas apagadas do celular")
+    }
 
     /** Recebe posições da lista exibida (só músicas que existem) e converte para a lista guardada. */
     fun movePlaylistSong(playlistId: String, fromSongId: Long, toSongId: Long) {

@@ -1,6 +1,11 @@
 package com.musicplayer.app.ui
 
+import android.app.Activity
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,8 +52,9 @@ private data class SongMenu(val song: Song, val playlistId: String?)
 
 /** Diálogos possíveis (um de cada vez). */
 private sealed interface Dialog {
-    data class PickPlaylist(val song: Song) : Dialog
-    data class NewPlaylist(val song: Song?) : Dialog
+    data class PickPlaylist(val songs: List<Song>) : Dialog
+    data class NewPlaylist(val songs: List<Song>) : Dialog
+    data class DeleteSongs(val songs: List<Song>) : Dialog
     data class Rename(val playlist: Playlist) : Dialog
     data class Delete(val playlist: Playlist) : Dialog
 }
@@ -83,6 +89,26 @@ fun MusicApp(vm: PlayerViewModel, onRequestPermission: () -> Unit) {
     var songMenu by remember { mutableStateOf<SongMenu?>(null) }
     var dialog by remember { mutableStateOf<Dialog?>(null) }
     val snackbar = remember { SnackbarHostState() }
+
+    // Seleção de várias músicas (segurar uma música começa). null = fora do modo seleção.
+    var selection by remember { mutableStateOf<Set<Long>?>(null) }
+    LaunchedEffect(tab, openPlaylistId) { selection = null }
+    fun toggle(song: Song) {
+        val s = selection.orEmpty()
+        selection = if (song.id in s) s - song.id else s + song.id
+    }
+
+    // Apagar do celular: o Android mostra a própria confirmação (Android 11+).
+    var pendingDelete by remember { mutableStateOf<List<Long>>(emptyList()) }
+    val deleteLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) vm.onSongsDeleted(pendingDelete)
+        pendingDelete = emptyList()
+    }
+    fun deleteSongs(list: List<Song>) {
+        val request = vm.deleteRequest(list) ?: return
+        pendingDelete = list.map { it.id }
+        deleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+    }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it) } }
 
@@ -146,6 +172,8 @@ fun MusicApp(vm: PlayerViewModel, onRequestPermission: () -> Unit) {
                             onRequestPermission = onRequestPermission,
                             onPlay = vm::playFrom,
                             onMore = { songMenu = SongMenu(it, null) },
+                            selection = selection,
+                            onSelect = ::toggle,
                         )
                         openPlaylist != null -> PlaylistDetailScreen(
                             playlist = openPlaylist,
@@ -157,14 +185,41 @@ fun MusicApp(vm: PlayerViewModel, onRequestPermission: () -> Unit) {
                             onMove = { from, to -> vm.movePlaylistSong(openPlaylist.id, from, to) },
                             onRename = { dialog = Dialog.Rename(openPlaylist) },
                             onDelete = { dialog = Dialog.Delete(openPlaylist) },
+                            selection = selection,
+                            onSelect = ::toggle,
                         )
                         else -> PlaylistsScreen(
                             playlists = playlists,
                             songsOf = { p -> playlistSongs[p.id].orEmpty() },
                             onOpen = { openPlaylistId = it.id },
-                            onNew = { dialog = Dialog.NewPlaylist(null) },
+                            onNew = { dialog = Dialog.NewPlaylist(emptyList()) },
                             onRename = { dialog = Dialog.Rename(it) },
                             onDelete = { dialog = Dialog.Delete(it) },
+                        )
+                    }
+                    // Barra do modo seleção por cima do título da tela.
+                    selection?.let { sel ->
+                        val inPlaylist = tab == 1 && openPlaylist != null
+                        // "Marcar todas" usa o que está na tela (respeita a pesquisa)...
+                        val listed = if (inPlaylist) playlistSongs[openPlaylist!!.id].orEmpty() else visible
+                        // ...mas as ações valem para todas as marcadas, mesmo as que a pesquisa escondeu.
+                        val chosen = (if (inPlaylist) listed else songs).filter { it.id in sel }
+                        SelectionBar(
+                            count = chosen.size,
+                            onClose = { selection = null },
+                            onSelectAll = {
+                                val all = listed.map { it.id }.toSet()
+                                selection = if (sel.containsAll(all)) sel - all else sel + all
+                            },
+                            onAddToPlaylist = { dialog = Dialog.PickPlaylist(chosen) },
+                            onRemoveFromPlaylist = openPlaylist?.takeIf { tab == 1 }?.let { p ->
+                                { vm.removeFromPlaylist(p.id, chosen); selection = null }
+                            },
+                            onDelete = {
+                                if (Build.VERSION.SDK_INT >= 30) { deleteSongs(chosen); selection = null }
+                                else dialog = Dialog.DeleteSongs(chosen)
+                            },
+                            modifier = Modifier.align(Alignment.TopCenter),
                         )
                     }
                     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(8.dp))
@@ -266,8 +321,8 @@ fun MusicApp(vm: PlayerViewModel, onRequestPermission: () -> Unit) {
                 onDismiss = { songMenu = null },
                 onPlayNext = { vm.playNext(menu.song) },
                 onAddToQueue = { vm.addToQueue(menu.song) },
-                onAddToPlaylist = { dialog = Dialog.PickPlaylist(menu.song) },
-                onRemoveFromPlaylist = { fromPlaylist?.let { vm.removeFromPlaylist(it.id, menu.song) } },
+                onAddToPlaylist = { dialog = Dialog.PickPlaylist(listOf(menu.song)) },
+                onRemoveFromPlaylist = { fromPlaylist?.let { vm.removeFromPlaylist(it.id, listOf(menu.song)) } },
             )
         }
 
@@ -275,8 +330,8 @@ fun MusicApp(vm: PlayerViewModel, onRequestPermission: () -> Unit) {
             is Dialog.PickPlaylist -> PlaylistPickerDialog(
                 playlists = playlists,
                 onDismiss = { dialog = null },
-                onPick = { vm.addToPlaylist(it.id, d.song); dialog = null },
-                onNew = { dialog = Dialog.NewPlaylist(d.song) },
+                onPick = { vm.addToPlaylist(it.id, d.songs); dialog = null; selection = null },
+                onNew = { dialog = Dialog.NewPlaylist(d.songs) },
             )
             is Dialog.NewPlaylist -> NameDialog(
                 title = "Nova playlist",
@@ -284,9 +339,10 @@ fun MusicApp(vm: PlayerViewModel, onRequestPermission: () -> Unit) {
                 confirmLabel = "Criar",
                 onDismiss = { dialog = null },
                 onConfirm = { name ->
-                    val created = vm.createPlaylist(name, listOfNotNull(d.song))
+                    val created = vm.createPlaylist(name, d.songs)
                     dialog = null
-                    if (d.song == null) { tab = 1; openPlaylistId = created.id }
+                    selection = null
+                    if (d.songs.isEmpty()) { tab = 1; openPlaylistId = created.id }
                 },
             )
             is Dialog.Rename -> NameDialog(
@@ -307,6 +363,14 @@ fun MusicApp(vm: PlayerViewModel, onRequestPermission: () -> Unit) {
                     dialog = null
                 },
             )
+            is Dialog.DeleteSongs -> ConfirmDialog(
+                title = "Apagar do celular",
+                text = if (d.songs.size == 1) "Apagar \"${d.songs[0].title}\" do celular? Não dá para desfazer."
+                else "Apagar ${d.songs.size} músicas do celular? Não dá para desfazer.",
+                confirmLabel = "Apagar",
+                onDismiss = { dialog = null },
+                onConfirm = { vm.deleteRequest(d.songs); dialog = null; selection = null },
+            )
             null -> Unit
         }
 
@@ -318,9 +382,10 @@ fun MusicApp(vm: PlayerViewModel, onRequestPermission: () -> Unit) {
         }
 
         // Voltar: fecha o que estiver por cima, na ordem.
-        BackHandler(enabled = expanded || openPlaylistId != null) {
+        BackHandler(enabled = expanded || selection != null || openPlaylistId != null) {
             when {
                 expanded -> expanded = false
+                selection != null -> selection = null
                 openPlaylistId != null -> openPlaylistId = null
             }
         }

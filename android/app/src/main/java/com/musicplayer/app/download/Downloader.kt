@@ -243,7 +243,9 @@ object Downloader {
             work.deleteRecursively(); work.mkdirs()
             val file = download(current(id)!!, url, work)
 
-            val songId = MediaPublisher.publish(app, file)
+            // Música de playlist vai para a pasta dela (Música/Music Player/<playlist>).
+            val folder = start.playlistId?.let { PlaylistStore.get(app).get(it)?.name }
+            val songId = MediaPublisher.publish(app, file, folder)
             set(id) { it.copy(state = DlState.Done, progress = 100f, songId = songId, title = titleFrom(it, file)) }
             addToPlaylist(current(id)!!)
         } catch (e: YoutubeDL.CanceledException) {

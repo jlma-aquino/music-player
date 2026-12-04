@@ -116,6 +116,8 @@ fun PlaylistDetailScreen(
     onMove: (fromSongId: Long, toSongId: Long) -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    selection: Set<Long>?,
+    onSelect: (Song) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Cópia local para o arraste ficar fluido; a cada movimento também grava na playlist.
@@ -183,8 +185,10 @@ fun PlaylistDetailScreen(
                     SongRow(
                         song = song,
                         isCurrent = song.id == currentId,
-                        onClick = { onPlay(false, items.indexOf(song)) },
+                        onClick = { if (selection != null) onSelect(song) else onPlay(false, items.indexOf(song)) },
                         onMore = { onMore(song) },
+                        onLongClick = { onSelect(song) },
+                        selected = selection?.let { song.id in it },
                         modifier = Modifier.background(if (isDragging) Color(0xFF2A2B31) else Color.Transparent, RoundedCornerShape(8.dp)),
                         trailing = {
                             IconButton(onClick = {}, modifier = Modifier.draggableHandle()) {

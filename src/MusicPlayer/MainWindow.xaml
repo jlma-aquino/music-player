@@ -4,6 +4,7 @@
         xmlns:vm="clr-namespace:MusicPlayer.ViewModels"
         xmlns:views="clr-namespace:MusicPlayer.Views"
         Title="{Binding WindowTitle}"
+        Icon="/Assets/app.ico"
         Width="1280" Height="780" MinWidth="900" MinHeight="540"
         WindowStartupLocation="CenterScreen"
         AllowDrop="True" DragOver="Window_DragOver" Drop="Window_Drop"
