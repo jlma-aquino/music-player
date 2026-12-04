@@ -24,9 +24,10 @@ if (git -C $root status --porcelain) { Write-Error 'Há mudanças sem commit. Fa
 # versionCode: 0.6.0 -> 60, 1.2.3 -> 10203 (sempre maior que o anterior).
 $p = $Version.Split('.') | ForEach-Object { [int]$_ }
 $code = if ($p[0] -eq 0) { $p[1] * 10 + $p[2] } else { $p[0] * 10000 + $p[1] * 100 + $p[2] }
-$text = Get-Content $gradleFile -Raw
+# Lê e grava como UTF-8 (o Get-Content do PowerShell 5 lê como ANSI e estraga os acentos).
+$text = [IO.File]::ReadAllText($gradleFile, [Text.Encoding]::UTF8)
 $text = $text -replace 'versionCode = \d+', "versionCode = $code" -replace 'versionName = "[^"]+"', "versionName = `"$Version`""
-[IO.File]::WriteAllText($gradleFile, $text)
+[IO.File]::WriteAllText($gradleFile, $text, (New-Object Text.UTF8Encoding $false))
 
 & (Join-Path $PSScriptRoot 'build.ps1') -Release
 if ($LASTEXITCODE -ne 0) { Write-Error 'A compilação falhou.'; git -C $root checkout -- $gradleFile; exit 1 }

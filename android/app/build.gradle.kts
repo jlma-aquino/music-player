@@ -5,9 +5,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Chave que assina as versÃµes publicadas (android/signing, fora do Git).
-// Todas as versÃµes precisam da MESMA chave, senÃ£o o Android recusa a atualizaÃ§Ã£o.
-// Quem clonar o projeto sem essa pasta compila com a prÃ³pria chave de teste.
+// Chave que assina as versões publicadas (android/signing, fora do Git).
+// Todas as versões precisam da MESMA chave, senão o Android recusa a atualização.
+// Quem clonar o projeto sem essa pasta compila com a própria chave de teste.
 val signingProps = rootProject.file("signing/signing.properties").takeIf { it.exists() }?.let { f ->
     Properties().apply { f.inputStream().use(::load) }
 }
@@ -15,7 +15,7 @@ val signingProps = rootProject.file("signing/signing.properties").takeIf { it.ex
 android {
     namespace = "com.musicplayer.app"
     // As bibliotecas atuais (core-ktx 1.19, Compose 2026.09) exigem compilar contra o Android 17.2.
-    // Isso nÃ£o muda em quais celulares o app roda (isso Ã© o minSdk).
+    // Isso não muda em quais celulares o app roda (isso é o minSdk).
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
@@ -26,14 +26,14 @@ android {
         targetSdk = 36       // Android 16
         versionCode = 60
         versionName = "0.6.0"
-        // SÃ³ 64 bits ARM (o Poco M7 e quase todo celular atual): o app fica bem menor.
+        // Só 64 bits ARM (o Poco M7 e quase todo celular atual): o app fica bem menor.
         ndk { abiFilters += "arm64-v8a" }
-        // Onde o app procura versÃµes novas (GitHub Releases).
+        // Onde o app procura versões novas (GitHub Releases).
         buildConfigField("String", "UPDATE_REPO", "\"jlma-aquino/music-player\"")
     }
 
     // O youtubedl-android executa Python, ffmpeg e QuickJS empacotados como bibliotecas nativas:
-    // elas precisam ser extraÃ­das no celular para poderem rodar.
+    // elas precisam ser extraídas no celular para poderem rodar.
     packaging {
         jniLibs { useLegacyPackaging = true }
     }
@@ -55,7 +55,7 @@ android {
             signingConfig = signing
         }
         release {
-            isMinifyEnabled = true      // app menor e mais rÃ¡pido
+            isMinifyEnabled = true      // app menor e mais rápido
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Fora da Play Store: assina com a chave do projeto (ou a de teste, para quem clonou).
@@ -82,7 +82,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
 
-    // Player: ExoPlayer + MediaSession (segundo plano, notificaÃ§Ã£o, tela de bloqueio, fone Bluetooth).
+    // Player: ExoPlayer + MediaSession (segundo plano, notificação, tela de bloqueio, fone Bluetooth).
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
 
@@ -92,10 +92,10 @@ dependencies {
     // Segurar e arrastar para reordenar (fila e playlists).
     implementation("sh.calvin.reorderable:reorderable:3.1.0")
 
-    // Testes no PC (mediÃ§Ã£o do equalizador com tons de teste).
+    // Testes no PC (medição do equalizador com tons de teste).
     testImplementation("junit:junit:4.13.2")
 
-    // Downloads: yt-dlp + Python + QuickJS (library) e ffmpeg (conversÃ£o para MP3, capa).
+    // Downloads: yt-dlp + Python + QuickJS (library) e ffmpeg (conversão para MP3, capa).
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
 }
