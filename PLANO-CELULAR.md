@@ -213,6 +213,13 @@ Como fiz com o .NET, **peço sua permissão antes de baixar**, com nome, origem 
 - Chave de assinatura em `android\signing` (fora do Git). **Guardar backup**: sem ela, uma versão nova só entra apagando o app.
 - Publicar uma versão: `android\release.ps1 -Version 0.6.0 -Notes "..."` (muda o número, compila, commita, envia e cria a release).
 
+**2026-12-03, versão 0.6.0 (pastas, seleção, ícone):**
+- [x] Pastas por playlist: download com "Nova playlist"/playlist existente vai para `Música/Music Player/<playlist>/`; testado com a playlist NCS. Renomear a playlist moveu a pasta (a antiga fica vazia: o Android não deixa o app apagar pastas). Excluir a playlist mantém a pasta.
+- Organização inicial (uma vez): músicas que o app baixou e estão soltas vão para a pasta da 1ª playlist que as contém. No Poco não havia nenhuma (já tinham sido apagadas).
+- [x] Seleção múltipla (segurar uma música): tirar da playlist e apagar do celular (confirmação do Android) testados. Defeito achado e corrigido: marcadas escondidas pela pesquisa ficavam de fora das ações.
+- [x] Ícone novo (degradê vermelho → roxo com duas colcheias): adaptável/temático no Android, `.ico` no app do PC.
+- Requer Android 11+ para mover/apagar arquivos (no 8–10 as pastas valem só para downloads novos).
+
 Para compilar sozinho: `android\build.ps1` (APK de teste), `-Release` (otimizado), `-Install` (instala no celular conectado).
 
 ## Fases
