@@ -24,6 +24,16 @@ public static class TrackCache
         return track;
     }
 
+    /// <summary>O arquivo mudou de lugar: o objeto continua o mesmo, então playlists, fila e destaque seguem valendo.</summary>
+    public static void Move(Track track, string newPath)
+    {
+        Map.Remove(track.FilePath);
+        track.FilePath = newPath;
+        Map[newPath] = track;
+    }
+
+    public static void Forget(Track track) => Map.Remove(track.FilePath);
+
     /// <summary>Devolve as músicas na mesma ordem dos caminhos, lendo as tags só das que ainda não conhece.</summary>
     public static async Task<List<Track>> ResolveAsync(IEnumerable<string> paths)
     {

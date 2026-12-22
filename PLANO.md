@@ -137,6 +137,10 @@ src/MusicPlayer/
   Services/SpotifyReader    lê nomes de playlist/álbum/música do Spotify (embed público)
   Services/ProcessRunner    roda programas sem janela lendo a saída em UTF-8
   ViewModels/DownloadsPage  página Downloads
+  Services/MusicFolders     uma pasta por playlist (só mexe no que o app baixou, pelo campo "purl" das tags)
+  ViewModels/MainViewModel.Files  organizar, renomear pasta, excluir para a Lixeira
+  Services/AppUpdater       versão nova pelo GitHub: baixa, confere o SHA-256 e troca os arquivos
+  ViewModels/UpdateVM       aviso de versão nova
   Services/MediaControls    painel de mídia do Windows / teclas de mídia
   Services/CoverArt         capa embutida ou da pasta
   Services/AppSettings      settings.json
@@ -154,3 +158,10 @@ Dados do app ficam em `%APPDATA%\MusicPlayer\` (settings.json, library.json, pla
 - Lição: pincéis do tema Fluent não podem ser congelados (`Freeze`); uma exceção dentro de `DragOver` cancela o arrastar sem nenhum erro visível.
 - Fase 3: o som do equalizador não foi ouvido, só medido. Vale ouvir com fone e ajustar as predefinições ao seu gosto.
 - Testes de interface: usar só UI Automation e PrintWindow (capturam só as janelas do app). Nada de mouse, teclado ou captura de tela: o usuário pode estar usando o PC.
+
+## Versão 0.6.0: igualar ao celular e publicar
+
+- **Pastas por playlist:** `Música\musics\<playlist>\`. Na primeira abertura o app separa, uma única vez, as músicas que ele mesmo baixou. As outras ficam onde estão. Renomear a playlist renomeia a pasta (mesmo com a música tocando); excluir a playlist mantém a pasta.
+- **Seleção múltipla:** caixinhas na lista e barra com as ações. O que foi marcado continua valendo mesmo se a pesquisa esconder.
+- **Atualização pelo app:** as versões do PC saem com `.\release-pc.ps1 -Version x.y.z -Notes "..."`, com a tag `pc-vx.y.z` e **sem** virar a "latest" do GitHub, porque o app do celular usa a "latest" para achar o APK dele.
+- **Testes:** `MUSICPLAYER_DATA` troca a pasta de dados, para testar sem tocar nas playlists e configurações de verdade.

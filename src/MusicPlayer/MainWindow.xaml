@@ -213,11 +213,36 @@
             <!-- ===== Página atual ===== -->
             <Grid Grid.Column="1" Margin="20,20,24,8">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <ContentControl x:Name="PageHost" Content="{Binding CurrentPage}" Focusable="False" />
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,6,0,0">
+
+                <!-- Aviso de versão nova do app -->
+                <Border Grid.Row="0" DataContext="{Binding Updates}" Margin="0,0,0,16" Padding="16,12" CornerRadius="8"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" BorderThickness="1"
+                        Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                            <Button Content="Depois" Command="{Binding LaterCommand}" Margin="0,0,8,0" />
+                            <Button Content="Atualizar" Command="{Binding UpdateCommand}" Style="{DynamicResource AccentButtonStyle}"
+                                    ToolTip="Baixa a versão nova, fecha o app e abre de novo já atualizado" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                            <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto" Margin="0,2,0,0">
+                                <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </ScrollViewer>
+                            <TextBlock Text="{Binding BannerStatus}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <ProgressBar Height="4" Margin="0,6,0,0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"
+                                         Visibility="{Binding IsDownloading, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <ContentControl Grid.Row="1" x:Name="PageHost" Content="{Binding CurrentPage}" Focusable="False" />
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,6,0,0">
                     <TextBlock Text="{Binding Library.Status}" Style="{StaticResource SecondaryText}" Margin="0,0,16,0" />
                     <TextBlock Text="{Binding Status}" Style="{StaticResource SecondaryText}" />
                 </StackPanel>

@@ -11,7 +11,13 @@
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
+    <Grid>
+    <Grid.RowDefinitions>
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
     <ListView x:Name="List"
+              SelectionChanged="List_SelectionChanged"
               ItemsSource="{Binding ItemsSource}"
               SelectionMode="Extended" AllowDrop="True"
               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -28,6 +34,16 @@
         </ListView.ContextMenu>
         <ListView.View>
             <GridView x:Name="TrackGrid">
+                <!-- Caixinha para marcar várias sem precisar de Ctrl/Shift. -->
+                <GridViewColumn x:Name="CheckColumn" Width="40">
+                    <GridViewColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListViewItem}, Mode=TwoWay}"
+                                      Click="Check_Click" Focusable="False" MinWidth="0" Padding="0" VerticalAlignment="Center"
+                                      ToolTip="Marcar" AutomationProperties.Name="{Binding Title, StringFormat=Marcar {0}}" />
+                        </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                </GridViewColumn>
                 <GridViewColumn x:Name="IconColumn" Width="36">
                     <GridViewColumn.CellTemplate>
                         <DataTemplate>
@@ -68,4 +84,35 @@
             </GridView>
         </ListView.View>
     </ListView>
+
+    <!-- Barra de seleção: aparece com uma caixinha marcada ou com 2 ou mais músicas selecionadas. -->
+    <Border x:Name="SelectionBar" Grid.Row="1" Visibility="Collapsed" Margin="0,8,0,0" Padding="8,6" CornerRadius="8"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+        <DockPanel>
+            <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" Content="&#xE711;" Width="32" Height="32" FontSize="12"
+                    Click="ClearSelection_Click" ToolTip="Limpar seleção (Esc)" AutomationProperties.Name="Limpar seleção" />
+            <TextBlock x:Name="SelectionCount" DockPanel.Dock="Left" Margin="6,0,12,0" VerticalAlignment="Center" FontWeight="SemiBold"
+                       AutomationProperties.AutomationId="SelectionCount" />
+            <WrapPanel HorizontalAlignment="Right">
+                <Button Click="SelectAll_Click" Margin="0,2,8,2" ToolTip="Marcar todas da lista (Ctrl+A)" Content="Marcar todas" />
+                <Button x:Name="AddToPlaylistButton" Click="AddToPlaylist_Click" Margin="0,2,8,2" AutomationProperties.Name="Adicionar à playlist">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" Style="{StaticResource Glyph}" Margin="0,0,8,0" />
+                        <TextBlock Text="Adicionar à playlist" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="RemoveButton" Click="Remove_Click" Margin="0,2,8,2" />
+                <Button Click="Delete_Click" Margin="0,2,0,2" ToolTip="Apaga os arquivos (vão para a Lixeira)"
+                        AutomationProperties.Name="Excluir do computador">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                        <TextBlock Text="Excluir do computador" Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+        </DockPanel>
+    </Border>
+    </Grid>
 </UserControl>

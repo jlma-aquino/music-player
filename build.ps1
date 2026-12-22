@@ -1,9 +1,9 @@
-# Compila o Music Player e (opcionalmente) abre o app.
+﻿# Compila o Music Player e (opcionalmente) abre o app.
 #   .\build.ps1           -> compila em Debug
 #   .\build.ps1 -Run      -> compila e abre
 #   .\build.ps1 -Release  -> gera a versão completa em .\app (roda sem .NET instalado)
 # Para só USAR o player, não precisa compilar: abra .\app\MusicPlayer.exe
-param([switch]$Run, [switch]$Release)
+param([switch]$Run, [switch]$Release, [string]$Output)
 
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot 'src\MusicPlayer\MusicPlayer.csproj'
@@ -42,7 +42,7 @@ $env:PATH = "$dotnetDir;$env:PATH"
 $dotnet = Join-Path $dotnetDir 'dotnet.exe'
 
 if ($Release) {
-    $out = Join-Path $PSScriptRoot 'app'
+    $out = if ($Output) { $Output } else { Join-Path $PSScriptRoot 'app' }
     & $dotnet publish $project -c Release -r win-x64 --self-contained true -o $out
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "Pronto: $out\MusicPlayer.exe"

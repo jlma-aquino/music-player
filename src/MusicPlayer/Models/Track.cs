@@ -61,7 +61,8 @@ public sealed class Track : ObservableObject
         Apply(info);
     }
 
-    public string FilePath { get; }
+    /// <summary>Caminho atual. Só muda por TrackCache.Move, quando o app organiza o arquivo em outra pasta.</summary>
+    public string FilePath { get; internal set; }
 
     private string _title = "";
     public string Title

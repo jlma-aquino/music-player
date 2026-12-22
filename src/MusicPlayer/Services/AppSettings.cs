@@ -25,6 +25,11 @@ public sealed class AppSettings
     public double[] EqCustomGains { get; set; } = [];
     /// <summary>Pasta das músicas baixadas (vazio = Música\musics).</summary>
     public string DownloadFolder { get; set; } = "";
+    /// <summary>As músicas já baixadas foram separadas em pastas por playlist (acontece uma vez só).</summary>
+    public bool FoldersOrganized { get; set; }
+    public DateTime LastUpdateCheckUtc { get; set; }
+    /// <summary>Versão para a qual a pessoa escolheu "Depois": não avisa de novo sozinho.</summary>
+    public string DismissedVersion { get; set; } = "";
 
     private static readonly JsonSerializerOptions Options = new()
     {

@@ -98,6 +98,7 @@
                     <TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" MaxWidth="460">
                         <Run Text="Salvando em" />
                         <Run Text="{Binding DownloadFolder, Mode=OneWay}" />
+                        <Run Text="(uma pasta por playlist)" />
                     </TextBlock>
                     <Button DockPanel.Dock="Left" Content="Alterar…" Command="{Binding ChangeFolderCommand}" Margin="8,0,0,0" />
                     <Button DockPanel.Dock="Left" Content="Abrir" Command="{Binding OpenFolderCommand}" Margin="8,0,0,0" />
@@ -163,7 +164,15 @@
             <TextBlock Text="Nenhum download ainda" FontSize="16" Margin="0,12,0,0" HorizontalAlignment="Center" />
         </StackPanel>
 
-        <TextBlock Grid.Row="5" Margin="0,8,0,0" FontSize="12" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"
-                   Text="Baixe só o que você tem direito de baixar: os termos do YouTube não permitem baixar conteúdo protegido sem autorização." />
+        <StackPanel Grid.Row="5" Margin="0,8,0,0">
+            <TextBlock FontSize="12" Style="{StaticResource SecondaryText}" TextWrapping="Wrap"
+                       Text="Baixe só o que você tem direito de baixar: os termos do YouTube não permitem baixar conteúdo protegido sem autorização." />
+            <DockPanel Margin="0,8,0,0" LastChildFill="False" DataContext="{Binding Player.Updates}">
+                <TextBlock Text="{Binding VersionText, Mode=OneWay}" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" />
+                <Button Content="Procurar atualização" Command="{Binding CheckCommand}" Margin="12,0,0,0" />
+                <TextBlock Text="{Binding Message}" VerticalAlignment="Center" Margin="12,0,0,0" Style="{StaticResource SecondaryText}"
+                           AutomationProperties.AutomationId="UpdateMessage" />
+            </DockPanel>
+        </StackPanel>
     </Grid>
 </UserControl>

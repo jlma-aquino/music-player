@@ -23,6 +23,8 @@ public sealed class DownloadJob : ObservableObject
     public int Batch { get; init; }
     public int SourceIndex { get; init; }
     public string? FilePath { get; set; }
+    /// <summary>A música já na biblioteca (o arquivo pode mudar de pasta depois do download).</summary>
+    public Track? Track { get; set; }
     internal CancellationTokenSource? Cancellation { get; set; }
 
     private string _title = "";
@@ -100,7 +102,7 @@ public sealed class Downloader
     private const string TitlePrefix = "@@TITLE ";
 
     private readonly ToolManager _tools;
-    private readonly Func<string> _targetFolder;
+    private readonly Func<DownloadJob, string> _targetFolder;
     private readonly Func<DownloadJob, Task> _completed;
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     /// <summary>Downloads ao mesmo tempo. Cada um passa ~15 s procurando/preparando; 3 em paralelo dá ~3x mais rápido.</summary>
@@ -108,7 +110,7 @@ public sealed class Downloader
     private int _running;
     private int _batchCounter;
 
-    public Downloader(ToolManager tools, Func<string> targetFolder, Func<DownloadJob, Task> completed)
+    public Downloader(ToolManager tools, Func<DownloadJob, string> targetFolder, Func<DownloadJob, Task> completed)
     {
         _tools = tools;
         _targetFolder = targetFolder;
@@ -325,7 +327,7 @@ public sealed class Downloader
 
     private async Task<string> DownloadAsync(DownloadJob job, string workDir, CancellationToken ct)
     {
-        string folder = _targetFolder();
+        string folder = _targetFolder(job);
         Directory.CreateDirectory(folder);
         Directory.CreateDirectory(workDir);
 

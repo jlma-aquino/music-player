@@ -2,6 +2,7 @@
 bin/
 obj/
 /app/
+/dist/
 .vs/
 *.user
 
@@ -9,7 +10,8 @@ obj/
 android/.gradle/
 android/.kotlin/
 android/build/
-android/app/build/
+android/app/
+/dist/build/
 android/local.properties
 # Chave que assina as versões publicadas: NUNCA no Git (quem tiver a chave pode publicar "atualizações").
 android/signing/

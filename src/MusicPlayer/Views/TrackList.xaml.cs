@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -25,6 +26,11 @@ public partial class TrackList : UserControl
     public TrackList()
     {
         InitializeComponent();
+        ((INotifyCollectionChanged)List.Items).CollectionChanged += (_, _) =>
+        {
+            if (_hiddenMarked.Count > 0) Dispatcher.BeginInvoke(RestoreHidden);
+        };
+        DataContextChanged += (_, _) => ClearSelection();
     }
 
     /// <summary>Lista estreita (ex.: painel "A seguir" da tela cheia): só título + artista e duração.</summary>
@@ -40,6 +46,7 @@ public partial class TrackList : UserControl
     private void ApplyCompact()
     {
         if (!Compact) return;
+        TrackGrid.Columns.Remove(CheckColumn);
         TrackGrid.Columns.Remove(ArtistColumn);
         TrackGrid.Columns.Remove(AlbumColumn);
         TitleColumn.CellTemplate = (DataTemplate)Resources["CompactTitle"];
@@ -55,16 +62,133 @@ public partial class TrackList : UserControl
     private ListViewItem? ItemAt(object originalSource) =>
         originalSource is DependencyObject d ? ItemsControl.ContainerFromElement(List, d) as ListViewItem : null;
 
+    private static bool IsInCheckBox(object source)
+    {
+        for (var d = source as DependencyObject; d is Visual and not ListViewItem; d = VisualTreeHelper.GetParent(d))
+            if (d is CheckBox) return true;
+        return false;
+    }
+
+    #region Marcar várias
+
+    /// <summary>Marcadas que a pesquisa escondeu: continuam valendo e voltam a aparecer marcadas.</summary>
+    private readonly HashSet<Track> _hiddenMarked = [];
+    /// <summary>A pessoa usou uma caixinha: a barra aparece mesmo com uma música só.</summary>
+    private bool _marking;
+
+    /// <summary>Tudo o que está marcado: as visíveis na ordem da lista e depois as escondidas pela pesquisa.</summary>
+    private List<Track> MarkedTracks() => [.. SelectedTracks(), .. _hiddenMarked];
+
+    private void Check_Click(object sender, RoutedEventArgs e)
+    {
+        _marking = true;
+        UpdateSelectionBar();
+    }
+
+    private void List_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Pesquisar tira da lista (e da seleção) o que não combina: guarda o que estava marcado.
+        if (SelectionBar.Visibility == Visibility.Visible && Page is LibraryPageViewModel library && e.RemovedItems.Count > 0)
+        {
+            foreach (var t in e.RemovedItems.OfType<Track>())
+                if (!List.Items.Contains(t) && library.Library.Tracks.Contains(t)) _hiddenMarked.Add(t);
+        }
+        UpdateSelectionBar();
+    }
+
+    private void RestoreHidden()
+    {
+        foreach (var t in _hiddenMarked.Where(t => List.Items.Contains(t)).ToList())
+        {
+            _hiddenMarked.Remove(t);
+            if (!List.SelectedItems.Contains(t)) List.SelectedItems.Add(t);
+        }
+        if (Page is LibraryPageViewModel library) _hiddenMarked.RemoveWhere(t => !library.Library.Tracks.Contains(t));
+        UpdateSelectionBar();
+    }
+
+    private void UpdateSelectionBar()
+    {
+        int count = List.SelectedItems.Count + _hiddenMarked.Count;
+        if (count == 0) _marking = false;
+        bool show = !Compact && (count >= 2 || (count == 1 && (_marking || _hiddenMarked.Count > 0)));
+        SelectionBar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show || Page is not { } page) return;
+
+        SelectionCount.Text = (count == 1 ? "1 marcada" : $"{count} marcadas") +
+                              (_hiddenMarked.Count > 0 ? $" ({_hiddenMarked.Count} fora da pesquisa)" : "");
+        RemoveButton.Visibility = page.CanRemove ? Visibility.Visible : Visibility.Collapsed;
+        RemoveButton.Content = page.RemoveLabel;
+    }
+
+    private void ClearSelection()
+    {
+        _hiddenMarked.Clear();
+        _marking = false;
+        SelectionBar.Visibility = Visibility.Collapsed; // antes de desmarcar: não guardar nada como "escondida"
+        List.SelectedItems.Clear();
+        UpdateSelectionBar();
+    }
+
+    private void ClearSelection_Click(object sender, RoutedEventArgs e) => ClearSelection();
+
+    private void SelectAll_Click(object sender, RoutedEventArgs e) => List.SelectAll();
+
+    private void AddToPlaylist_Click(object sender, RoutedEventArgs e)
+    {
+        var tracks = MarkedTracks();
+        if (Page is not { } page || tracks.Count == 0) return;
+        var menu = new ContextMenu { PlacementTarget = AddToPlaylistButton, Placement = PlacementMode.Top };
+        FillPlaylistMenu(menu.Items, page, tracks, done: ClearSelection);
+        menu.IsOpen = true;
+    }
+
+    private void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        var tracks = MarkedTracks();
+        if (Page is { CanRemove: true } page && tracks.Count > 0) page.Remove(tracks);
+        ClearSelection();
+    }
+
+    private void Delete_Click(object sender, RoutedEventArgs e) => DeleteFiles(MarkedTracks());
+
+    private async void DeleteFiles(IReadOnlyList<Track> tracks)
+    {
+        if (Page is { } page && await page.Player.DeleteFromComputerAsync(tracks)) ClearSelection();
+    }
+
+    /// <summary>"Nova playlist…" e as playlists existentes (menos a que está aberta).</summary>
+    private static void FillPlaylistMenu(ItemCollection items, TrackPageViewModel page, IReadOnlyList<Track> tracks, Action? done = null)
+    {
+        var player = page.Player;
+        items.Add(Item("Nova playlist…", () => { if (player.NewPlaylistFrom(tracks)) done?.Invoke(); }));
+        var others = player.Playlists.Playlists
+            .Where(p => page is not PlaylistPageViewModel pp || pp.Playlist != p)
+            .ToList();
+        if (others.Count > 0) items.Add(new Separator());
+        foreach (var playlist in others)
+            items.Add(Item(playlist.Name, () => { player.AddToPlaylist(playlist, tracks); done?.Invoke(); }));
+    }
+
+    #endregion
+
     #region Tocar, remover, ordenar
 
     private void List_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        if (IsInCheckBox(e.OriginalSource)) return; // marcar e desmarcar rápido não é "tocar"
         if (ItemAt(e.OriginalSource) is { Content: Track track }) Page?.Activate(track);
     }
 
     private void List_KeyDown(object sender, KeyEventArgs e)
     {
         if (Page is not { } page) return;
+        if (e.Key == Key.Escape && SelectionBar.Visibility == Visibility.Visible)
+        {
+            ClearSelection();
+            e.Handled = true;
+            return;
+        }
         var selected = SelectedTracks();
         if (selected.Count == 0) return;
 
@@ -106,7 +230,7 @@ public partial class TrackList : UserControl
 
     private void List_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        var tracks = SelectedTracks();
+        var tracks = MarkedTracks();
         if (Page is not { } page || tracks.Count == 0)
         {
             e.Handled = true;
@@ -121,17 +245,13 @@ public partial class TrackList : UserControl
         if (!page.IsQueue) menu.Items.Add(Item("Adicionar à fila", () => player.AddToQueue(tracks)));
 
         var toPlaylist = new MenuItem { Header = "Adicionar à playlist" };
-        toPlaylist.Items.Add(Item("Nova playlist…", () => player.NewPlaylistFrom(tracks)));
-        var others = player.Playlists.Playlists
-            .Where(p => page is not PlaylistPageViewModel pp || pp.Playlist != p)
-            .ToList();
-        if (others.Count > 0) toPlaylist.Items.Add(new Separator());
-        foreach (var playlist in others) toPlaylist.Items.Add(Item(playlist.Name, () => player.AddToPlaylist(playlist, tracks)));
+        FillPlaylistMenu(toPlaylist.Items, page, tracks);
         menu.Items.Add(toPlaylist);
 
         menu.Items.Add(new Separator());
         if (page.CanRemove) menu.Items.Add(Item(page.RemoveLabel, () => page.Remove(tracks), gesture: "Del"));
         if (tracks.Count == 1) menu.Items.Add(Item("Mostrar no Explorador de Arquivos", () => player.ShowInExplorer(tracks[0])));
+        menu.Items.Add(Item("Excluir do computador…", () => DeleteFiles(tracks)));
     }
 
     private static MenuItem Item(string text, Action action, bool bold = false, string? gesture = null)
@@ -153,6 +273,13 @@ public partial class TrackList : UserControl
 
     private void List_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        if (IsInCheckBox(e.OriginalSource))
+        {
+            // A caixinha só marca/desmarca: não arrasta nem desfaz as outras marcadas.
+            _pressedItem = null;
+            _deferredSelect = false;
+            return;
+        }
         _dragStart = e.GetPosition(List);
         _pressedItem = ItemAt(e.OriginalSource);
         _deferredSelect = false;
@@ -165,18 +292,30 @@ public partial class TrackList : UserControl
             _deferredSelect = true;
             e.Handled = true;
         }
+        else if (_pressedItem is not null && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            ForgetMarking(); // clique normal começa uma seleção nova
+        }
     }
 
     private void List_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (_deferredSelect && _pressedItem is { Content: Track track })
         {
+            ForgetMarking();
             List.SelectedItems.Clear();
             List.SelectedItem = track;
             _pressedItem.Focus();
         }
         _deferredSelect = false;
         _pressedItem = null;
+    }
+
+    private void ForgetMarking()
+    {
+        _marking = false;
+        _hiddenMarked.Clear();
+        Dispatcher.BeginInvoke(UpdateSelectionBar); // depois que a lista tratar o clique
     }
 
     private void List_PreviewMouseMove(object sender, MouseEventArgs e)

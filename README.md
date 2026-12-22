@@ -14,9 +14,13 @@ Player de música para **Windows** e **Android**, feito para uso pessoal: biblio
 
 ## Windows
 
-- C# / .NET 10 / WPF com o tema Fluent; o áudio é feito com NAudio.
-- Para compilar, rode `.\build.ps1` (ou `.\build.ps1 -Release` para gerar uma versão que roda sem instalar o .NET, na pasta `app\`).
+**Instalar:** baixe o [MusicPlayer-Windows.zip](../../releases/download/pc-v0.6.0/MusicPlayer-Windows.zip), extraia a pasta onde quiser (ex.: Documentos) e abra o `MusicPlayer.exe`. Não precisa instalar o .NET. Como o app não tem assinatura paga, o Windows pode mostrar "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**. Depois disso o próprio app avisa quando sai versão nova e se atualiza.
 
+- **Biblioteca** que acompanha as pastas escolhidas, playlists, fila com arrastar e soltar, equalizador de 10 bandas e tela cheia "Tocando agora".
+- **Seleção de várias músicas** pelas caixinhas (ou Ctrl/Shift): adicionar à playlist, remover ou excluir do computador (vão para a Lixeira).
+- **Downloads:** cole um link do YouTube ou do Spotify. Cada playlist baixada fica na sua própria pasta. Na primeira vez a página Downloads pede para baixar as ferramentas (~150 MB).
+- Requisitos: Windows 10 (1809) ou 11, 64 bits.
+- Feito em C# / .NET 10 / WPF, com áudio pelo NAudio. Para compilar, rode `.\build.ps1` (ou `.\build.ps1 -Release` para gerar a versão completa na pasta `app\`).
 ## Compilar o Android
 
 Precisa do JDK 21 e do Android SDK (compileSdk 37.2). Os caminhos estão em `android\build.ps1`, ajuste para os seus:

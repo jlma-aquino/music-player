@@ -213,6 +213,50 @@ public sealed class Library : ObservableObject, IDisposable
 
     #endregion
 
+    #region Mover e apagar arquivos
+
+    /// <summary>
+    /// Move arquivos para outras pastas e atualiza os caminhos. Espera a leitura das pastas terminar,
+    /// para ela não confundir uma música movida com uma apagada. Devolve quantas moveu.
+    /// </summary>
+    /// <param name="releaseFiles">Chamado logo antes de mover (o player solta o arquivo que está tocando).</param>
+    public async Task<int> MoveFilesAsync(IReadOnlyList<(Track Track, string Folder)> moves, Action releaseFiles)
+    {
+        if (moves.Count == 0) return 0;
+        await _scanLock.WaitAsync();
+        try
+        {
+            releaseFiles();
+            var plan = moves.Select(m => (m.Track, From: m.Track.FilePath, m.Folder)).ToList();
+            var done = await Task.Run(() => plan
+                .Select(p => (p.Track, NewPath: MusicFolders.TryMove(p.From, p.Folder)))
+                .Where(p => p.NewPath is not null)
+                .ToList());
+            foreach (var (track, newPath) in done)
+            {
+                if (_inLibrary.Remove(track.FilePath)) _inLibrary.Add(newPath!);
+                TrackCache.Move(track, newPath!);
+            }
+            if (done.Count > 0) SaveCache();
+            return done.Count;
+        }
+        finally
+        {
+            _scanLock.Release();
+        }
+    }
+
+    /// <summary>Tira da biblioteca músicas cujos arquivos acabaram de ser apagados pelo app.</summary>
+    public void OnDeleted(IReadOnlyCollection<Track> tracks)
+    {
+        var set = tracks.ToHashSet();
+        RemoveTracks(set.Contains);
+        foreach (var t in set) TrackCache.Forget(t);
+        SaveCache();
+    }
+
+    #endregion
+
     #region Monitoramento
 
     private void StartWatcher(string folder)

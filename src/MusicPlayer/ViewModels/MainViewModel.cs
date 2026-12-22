@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
@@ -13,7 +13,7 @@ using MusicPlayer.Views;
 
 namespace MusicPlayer.ViewModels;
 
-public sealed class MainViewModel : ObservableObject, IDisposable
+public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private const string AppName = "Music Player";
 
@@ -40,6 +40,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public EqualizerViewModel Equalizer { get; }
     public ToolManager Tools { get; } = new();
     public Downloader Downloader { get; }
+    public UpdateViewModel Updates { get; }
 
     private string _downloadFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "musics");
 
@@ -71,7 +72,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         Tracks.CollectionChanged += OnTracksChanged;
         Equalizer = new EqualizerViewModel(_engine.Equalizer);
-        Downloader = new Downloader(Tools, () => _downloadFolder, OnDownloadCompletedAsync);
+        Downloader = new Downloader(Tools, DownloadFolderFor, OnDownloadCompletedAsync);
+
+        Updates = new UpdateViewModel(() => Downloader.Jobs.Any(j => j.CanCancel));
 
         NowPlayingPage = new NowPlayingPageViewModel(this);
         FoldersPage = new FoldersPageViewModel(this, Library);
@@ -761,14 +764,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     #region Playlists
 
-    /// <summary>Cria uma playlist (vazia ou com estas músicas), pedindo o nome.</summary>
-    public void NewPlaylistFrom(IReadOnlyList<Track> tracks)
+    /// <summary>Cria uma playlist (vazia ou com estas músicas), pedindo o nome. Devolve falso se a pessoa cancelou.</summary>
+    public bool NewPlaylistFrom(IReadOnlyList<Track> tracks)
     {
         var name = InputDialog.Ask("Nova playlist", "Nome da playlist:", Playlists.UniqueName("Nova playlist"));
-        if (string.IsNullOrWhiteSpace(name)) return;
+        if (string.IsNullOrWhiteSpace(name)) return false;
         var playlist = Playlists.Create(name, tracks);
+        _ = OrganizeAsync(playlist);
         if (tracks.Count == 0) Navigate(PageFor(playlist));
         else ShowStatus($"Playlist \"{name}\" criada com {Describe(tracks.Count)}.");
+        return true;
     }
 
     private void SaveQueueAsPlaylist()
@@ -776,7 +781,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var name = InputDialog.Ask("Salvar fila como playlist", "Nome da playlist:",
             Playlists.UniqueName($"Fila de {DateTime.Now:dd/MM}"));
         if (string.IsNullOrWhiteSpace(name)) return;
-        Playlists.Create(name, Tracks);
+        _ = OrganizeAsync(Playlists.Create(name, Tracks));
         ShowStatus($"Playlist \"{name}\" criada com {Describe(Tracks.Count)}.");
     }
 
@@ -785,15 +790,26 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         var existing = playlist.Tracks.ToHashSet();
         var added = tracks.Where(existing.Add).ToList();
         foreach (var t in added) playlist.Tracks.Add(t);
+        _ = OrganizeAsync(playlist);
         ShowStatus(added.Count == 0
             ? $"Essas músicas já estão em \"{playlist.Name}\"."
             : $"{Describe(added.Count)} adicionada{(added.Count == 1 ? "" : "s")} a \"{playlist.Name}\".");
     }
 
+    /// <summary>Músicas arrastadas para dentro da playlist.</summary>
+    public void InsertIntoPlaylist(Playlist playlist, IReadOnlyList<Track> tracks, int index)
+    {
+        playlist.Tracks.InsertOrMove(tracks, index);
+        _ = OrganizeAsync(playlist);
+    }
+
     public void RenamePlaylist(Playlist playlist)
     {
         var name = InputDialog.Ask("Renomear playlist", "Novo nome:", playlist.Name);
-        if (!string.IsNullOrWhiteSpace(name)) playlist.Name = name;
+        if (string.IsNullOrWhiteSpace(name) || name == playlist.Name) return;
+        var oldName = playlist.Name;
+        playlist.Name = name;
+        _ = RenameFolderAsync(playlist, oldName);
     }
 
     public void DeletePlaylist(Playlist playlist)
@@ -818,18 +834,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private async Task OnDownloadCompletedAsync(DownloadJob job)
     {
         var path = job.FilePath!;
-        var folder = Path.GetDirectoryName(path)!;
-        if (!Library.IsInFolders(path)) await Library.AddFolderAsync(folder);
+        // A biblioteca acompanha a pasta principal; as das playlists ficam dentro dela.
+        if (!Library.IsInFolders(path))
+        {
+            var folder = Path.GetDirectoryName(path)!;
+            bool insideRoot = path.StartsWith(Path.TrimEndingDirectorySeparator(_downloadFolder) + "\\", StringComparison.OrdinalIgnoreCase);
+            await Library.AddFolderAsync(insideRoot ? _downloadFolder : folder);
+        }
 
         var track = (await TrackCache.ResolveAsync([path]))[0];
+        job.Track = track;
         if (job.Playlist is not { } playlist || !Playlists.Playlists.Contains(playlist) || playlist.Tracks.Contains(track))
             return;
 
         // Downloads em paralelo terminam fora de ordem: entra antes da primeira música do mesmo
         // link que vem depois dela na lista original (assim a playlist fica na ordem do Spotify/YouTube).
         var later = Downloader.Jobs
-            .Where(j => j.Batch == job.Batch && j.SourceIndex > job.SourceIndex && j.State == DownloadState.Done && j.FilePath is not null)
-            .Select(j => TrackCache.Find(j.FilePath!))
+            .Where(j => j.Batch == job.Batch && j.SourceIndex > job.SourceIndex && j.State == DownloadState.Done)
+            .Select(j => j.Track)
             .OfType<Track>()
             .ToHashSet();
         int index = playlist.Tracks.Count;
@@ -838,6 +860,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             if (later.Contains(playlist.Tracks[i])) { index = i; break; }
         }
         playlist.Tracks.Insert(index, track);
+
+        // Playlist renomeada durante o download: o arquivo saiu na pasta antiga.
+        var target = MusicFolders.For(_downloadFolder, playlist.Name);
+        if (!MusicFolders.IsDirectlyIn(track.FilePath, target))
+        {
+            var oldFolder = Path.GetDirectoryName(track.FilePath)!;
+            await MoveTracksAsync([(track, target)]);
+            if (!MusicFolders.SameFolder(oldFolder, _downloadFolder)) MusicFolders.DeleteIfEmpty(oldFolder);
+        }
     }
 
     #endregion
@@ -853,6 +884,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         Repeat = s.Repeat;
         Equalizer.Restore(s.EqEnabled, s.EqPreset, s.EqCustomGains);
         if (!string.IsNullOrWhiteSpace(s.DownloadFolder)) _downloadFolder = s.DownloadFolder;
+        _foldersOrganized = s.FoldersOrganized;
+        Updates.Restore(s.LastUpdateCheckUtc, s.DismissedVersion);
 
         Library.LoadCache();
         await Playlists.LoadAsync();
@@ -870,7 +903,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         if (PageForKey(s.Page) is { } page) Navigate(page);
 
+        await OrganizeOnceAsync();
         await Library.StartAsync();
+        await Updates.CheckOnStartAsync();
     }
 
     public void Save()
@@ -890,6 +925,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             EqPreset = eq.Preset,
             EqCustomGains = eq.CustomGains,
             DownloadFolder = _downloadFolder,
+            FoldersOrganized = _foldersOrganized,
+            LastUpdateCheckUtc = Updates.LastCheckUtc,
+            DismissedVersion = Updates.DismissedVersion,
         }.Save();
         Playlists.Save();
     }

@@ -11,7 +11,7 @@
     <AssemblyName>MusicPlayer</AssemblyName>
     <RootNamespace>MusicPlayer</RootNamespace>
     <Product>Music Player</Product>
-    <Version>0.1.0</Version>
+    <Version>0.6.0</Version>
     <!-- ThemeMode (tema Fluent) ainda é marcado como experimental no WPF. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <!-- Ícone do .exe (Explorer, barra de tarefas); o mesmo desenho do app do celular. -->

@@ -183,7 +183,7 @@ public sealed class PlaylistPageViewModel : TrackPageViewModel
     }
 
     public override bool IsEditable => true;
-    public override void Insert(IReadOnlyList<Track> tracks, int index) => Playlist.Tracks.InsertOrMove(tracks, index);
+    public override void Insert(IReadOnlyList<Track> tracks, int index) => Player.InsertIntoPlaylist(Playlist, tracks, index);
 }
 
 public sealed class FoldersPageViewModel : PageViewModel
